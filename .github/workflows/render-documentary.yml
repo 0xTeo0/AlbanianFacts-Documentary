@@ -12,6 +12,9 @@ jobs:
         working-directory: documentary
     steps:
       - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -o 'AlbanianFacts*.zip' 'documentary/*'
+        working-directory: .
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: documentary/requirements.txt }
       - name: Install system and Python packages
