@@ -6,15 +6,12 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: documentary
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -o 'AlbanianFacts*.zip' 'documentary/*'
-        working-directory: .
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: documentary/requirements.txt }
       - name: Install system and Python packages
@@ -23,19 +20,19 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           pip install -r requirements.txt
       - uses: actions/cache@v4
-        with: { path: documentary/work/countries.geojson, key: naturalearth-5.1.2 }
+        with: { path: documentary/cache, key: map-tiles-v1 }
       - name: 1-3 Validate files and narration
         run: |
-          test -f assets/narration.txt
-          python scripts/render.py validate
-      - name: 4 Subtitles
-        run: python scripts/render.py subtitles
-      - name: 5-6 Maps and timeline check
-        run: python scripts/render.py preview
-      - name: 7-9 Music, combine, render
-        run: python scripts/render.py render
+          test -f engine/geo_render2.py
+          python scripts/common.py validate
+      - name: 4 Subtitles and timeline
+        run: python scripts/build.py prepare
+      - name: 5-6 Map preview
+        run: python scripts/build.py preview
+      - name: 7-9 Render with Map Shorts engine
+        run: python scripts/build.py render
       - name: 10 Verify MP4
-        run: python scripts/render.py verify
+        run: python scripts/common.py verify
       - name: 11 Upload
         uses: actions/upload-artifact@v4
         with:
