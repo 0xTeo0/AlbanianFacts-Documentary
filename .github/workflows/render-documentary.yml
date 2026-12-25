@@ -1,4 +1,4 @@
-name: Render Reform UK documentary
+name: Render Skenderbeu documentary
 on:
   workflow_dispatch:
 permissions:
@@ -6,27 +6,27 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 300
     defaults:
       run:
-        working-directory: reformuk
+        working-directory: skenderbeu
     steps:
       - uses: actions/checkout@v4
       - name: Unzip project
-        run: unzip -o ReformUK-documentary.zip 'reformuk/*'
+        run: unzip -o Skenderbeu-documentary.zip 'skenderbeu/*'
         working-directory: .
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip, cache-dependency-path: reformuk/requirements.txt }
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: skenderbeu/requirements.txt }
       - name: Install system and Python packages
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           pip install -r requirements.txt
       - uses: actions/cache@v4
-        with: { path: reformuk/cache, key: reformuk-media-v1 }
+        with: { path: skenderbeu/cache, key: skenderbeu-media-v1 }
       - name: Validate files and narration
         run: |
-          test -f engine/geo_render2.py
+          test -f engine/geo_render2.py && test -f assets/narration.mp3
           python scripts/common.py validate
       - name: Download photographs
         run: python scripts/photos.py
@@ -35,19 +35,19 @@ jobs:
       - name: Preview every scene
         run: python scripts/build.py preview
       - uses: actions/upload-artifact@v4
-        with: { name: ReformUK-preview, path: "reformuk/work/preview.jpg\nreformuk/out/credits.txt", retention-days: 14 }
+        with: { name: Skenderbeu-preview, path: "skenderbeu/work/preview.jpg\nskenderbeu/out/credits.txt", retention-days: 14 }
       - name: Render
         run: python scripts/build.py render
       - name: Verify MP4
         run: python scripts/common.py verify
       - uses: actions/upload-artifact@v4
         with:
-          name: AlbanianFacts-ReformUK-video
+          name: AlbanianFacts-Skenderbeu-video
           path: |
-            reformuk/out/*.mp4
-            reformuk/out/credits.txt
-            reformuk/out/render_report.json
+            skenderbeu/out/*.mp4
+            skenderbeu/out/credits.txt
+            skenderbeu/out/render_report.json
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        with: { name: AlbanianFacts-ReformUK-subtitles, path: reformuk/out/*.srt, if-no-files-found: error, retention-days: 14 }
+        with: { name: AlbanianFacts-Skenderbeu-subtitles, path: skenderbeu/out/*.srt, if-no-files-found: error, retention-days: 14 }
