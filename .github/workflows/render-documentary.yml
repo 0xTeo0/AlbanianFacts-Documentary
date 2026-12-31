@@ -1,51 +1,46 @@
-name: render
-on:
-  workflow_dispatch:
+name: Render D-Day Short
+on: workflow_dispatch
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
+      fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: Prepare project
-        run: |
-          unzip -q project.zip -d app
-          cd app
-          npm install --no-audit --no-fund
-          pip install numpy pillow
-          python3 make_textures.py public --seed 11
-          npx remotion browser ensure
-      - name: Render part
-        run: |
-          cd app
-          TOTAL=11363; SIZE=$(( (TOTAL + 11) / 12 ))
-          A=$(( ${{ matrix.part }} * SIZE )); B=$(( A + SIZE - 1 ))
-          if [ $B -ge $TOTAL ]; then B=$(( TOTAL - 1 )); fi
-          npx remotion render src/index.ts Video part.mp4 --frames=$A-$B --muted --video-bitrate=5M --timeout=120000
-          mv part.mp4 ../part-$(printf %02d ${{ matrix.part }}).mp4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install numpy scipy opencv-python-headless pillow soundfile
+      - run: unzip -q d-day.zip -d work
+      - run: python work/ci_render.py chunk ${{ matrix.part }} 10
       - uses: actions/upload-artifact@v4
         with:
-          name: part-${{ matrix.part }}
-          path: part-*.mp4
+          name: seg-${{ matrix.part }}
+          path: work/segments/*.mp4
           retention-days: 1
   join:
     needs: render
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install numpy scipy opencv-python-headless pillow soundfile
+      - run: unzip -q d-day.zip -d work
       - uses: actions/download-artifact@v4
-        with: { pattern: part-*, merge-multiple: true, path: parts }
-      - name: Join and add audio
-        run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
-          unzip -q project.zip public/bk/mix.m4a
-          for f in parts/part-*.mp4; do echo "file '$f'"; done > list.txt
-          ffmpeg -f concat -safe 0 -i list.txt -i public/bk/mix.m4a -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -movflags +faststart Kufiri_ne_zjarr.mp4
+        with:
+          pattern: seg-*
+          path: work/segments
+          merge-multiple: true
+      - run: python work/ci_render.py join 10
       - uses: actions/upload-artifact@v4
         with:
-          name: final-video
-          path: Kufiri_ne_zjarr.mp4
+          name: d-day-video
+          path: work/d-day.mp4
+          retention-days: 7
